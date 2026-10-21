@@ -13,7 +13,7 @@ class MakeInstall(SetuptoolsInstall):
                     os.environ[toks[0]] = toks[1]
         else:
             pass # install dependencies as needed
-        subprocess.call('make')
+        #subprocess.call('make')
         SetuptoolsInstall.run(self)
 
 setup(name='emopt',

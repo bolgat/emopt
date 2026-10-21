@@ -1,3 +1,31 @@
+ #*****************************************************************************
+ # Copyright (c) 2023, Andrew Michaels.  All rights reserved.
+ # Copyright (c) 2024, NVIDIA CORPORATION.  All rights reserved.
+ #
+ # Redistribution and use in source and binary forms, with or without
+ # modification, are permitted provided that the following conditions are met:
+ #     * Redistributions of source code must retain the above copyright
+ #       notice, this list of conditions and the following disclaimer.
+ #     * Redistributions in binary form must reproduce the above copyright
+ #       notice, this list of conditions and the following disclaimer in the
+ #       documentation and/or other materials provided with the distribution.
+ #     * Neither the name of the NVIDIA CORPORATION nor the
+ #       names of its contributors may be used to endorse or promote products
+ #       derived from this software without specific prior written permission.
+ #
+ # THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ # ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ # WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ # DISCLAIMED. IN NO EVENT SHALL NVIDIA CORPORATION BE LIABLE FOR ANY
+ # DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ # (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ # LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ # ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ #
+ #*****************************************************************************/
+
 """
 Common functions useful for calculating figures of merit and their derivatives.
 """
@@ -1040,7 +1068,7 @@ class ModeMatch(object):
         self.Hy = np.zeros(self.fshape, dtype=np.complex128)
         self.Hz = np.zeros(self.fshape, dtype=np.complex128)
 
-    ## Some of the calculations are redundant, so we calculate most things in advance and
+    ## Some of the calculations are redundant, so we calculate most things in advance and 
     # save them for future access.
     def compute(self, Ex=None, Ey=None, Ez=None, Hx=None, Hy=None, Hz=None):
         """Compute the mode match and other underlying quantities.
@@ -1107,6 +1135,20 @@ class ModeMatch(object):
         """
         return self.mode_match_fwd.real / P_in
 
+    def get_mode_match_forward_phase(self):
+        """Get the mode match phase in the forward direction.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        float
+            The mode match phase for forward-propagating fields.
+        """
+        return np.angle(self.am)
+
     def get_mode_match_back(self, P_in):
         """Get the mode match in the backwards direction normalized with respect to
         a desired power.
@@ -1123,6 +1165,44 @@ class ModeMatch(object):
         """
         return self.mode_match_back.real / P_in
 
+    def get_mode_match_back_phase(self):
+        """Get the mode match phase in the backward direction.
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        float
+            The mode match phase for backward-propagating fields.
+        """
+        ### Source mode and sink mode may differ by a sign of -1 or angle difference of pi
+        ### Need to check whether the source mode has the same sign as sink mode
+        if self.am1.real<0:
+            return np.angle(self.bm)
+        else:
+            return np.angle(-self.bm)
+
+    def get_dFdEx_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(-np.conj(self.Hzm)*self.y_dot_s + np.conj(self.Hym)*self.z_dot_s) / self.Pm / 2.0 / 1.0j / self.am
+    def get_dFdEy_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(np.conj(self.Hzm)*self.x_dot_s - np.conj(self.Hxm)*self.z_dot_s) / self.Pm / 2.0 / 1.0j / self.am
+    def get_dFdEz_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(-np.conj(self.Hym)*self.x_dot_s + np.conj(self.Hxm)*self.y_dot_s) / self.Pm / 2.0 / 1.0j / self.am
+    def get_dFdHx_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(np.conj(self.Ezm)*self.y_dot_s - np.conj(self.Eym)*self.z_dot_s) / np.conj(self.Pm) / 2.0 / 1.0j / self.am
+    def get_dFdHy_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(-np.conj(self.Ezm)*self.x_dot_s + np.conj(self.Exm)*self.z_dot_s) / np.conj(self.Pm) / 2.0 / 1.0j / self.am
+    def get_dFdHz_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(np.conj(self.Eym)*self.x_dot_s - np.conj(self.Exm)*self.y_dot_s) / np.conj(self.Pm) / 2.0 / 1.0j / self.am
+
     def get_dFdEx(self):
         """Get the derivative of unnormalized mode match with respect to Ex.
 
@@ -1134,7 +1214,6 @@ class ModeMatch(object):
         """
         ds = self.ds1*self.ds2
         return 1/4.0 * ds * np.real(self.Pm) * (-np.conj(self.Hzm)*self.y_dot_s + np.conj(self.Hym)*self.z_dot_s) * np.conj(self.am)/self.Pm
-
     def get_dFdEy(self):
         """Get the derivative of unnormalized mode match with respect to Ey.
 
@@ -1146,7 +1225,6 @@ class ModeMatch(object):
         """
         ds = self.ds1*self.ds2
         return 1/4.0 * ds * np.real(self.Pm) * (np.conj(self.Hzm)*self.x_dot_s - np.conj(self.Hxm)*self.z_dot_s) * np.conj(self.am)/self.Pm
-
     def get_dFdEz(self):
         """Get the derivative of unnormalized mode match with respect to Ez.
 
@@ -1158,7 +1236,6 @@ class ModeMatch(object):
         """
         ds = self.ds1*self.ds2
         return 1/4.0 * ds * np.real(self.Pm) * (-np.conj(self.Hym)*self.x_dot_s + np.conj(self.Hxm)*self.y_dot_s) * np.conj(self.am)/self.Pm
-
     def get_dFdHx(self):
         """Get the derivative of unnormalized mode match with respect to Hx.
 
@@ -1170,7 +1247,6 @@ class ModeMatch(object):
         """
         ds = self.ds1*self.ds2
         return 1/4.0 * ds * np.real(self.Pm) * (np.conj(self.Ezm)*self.y_dot_s - np.conj(self.Eym)*self.z_dot_s) * np.conj(self.am)/np.conj(self.Pm)
-
     def get_dFdHy(self):
         """Get the derivative of unnormalized mode match with respect to Hy.
 
@@ -1182,7 +1258,6 @@ class ModeMatch(object):
         """
         ds = self.ds1*self.ds2
         return 1/4.0 * ds * np.real(self.Pm) * (-np.conj(self.Ezm)*self.x_dot_s + np.conj(self.Exm)*self.z_dot_s) * np.conj(self.am)/np.conj(self.Pm)
-
     def get_dFdHz(self):
         """Get the derivative of unnormalized mode match with respect to Hz.
 
@@ -1194,6 +1269,44 @@ class ModeMatch(object):
         """
         ds = self.ds1*self.ds2
         return 1/4.0 * ds * np.real(self.Pm) * (np.conj(self.Eym)*self.x_dot_s - np.conj(self.Exm)*self.y_dot_s) * np.conj(self.am)/np.conj(self.Pm)
+
+    def get_dFdEx_back(self):
+        ds = self.ds1*self.ds2
+        return 1/4.0 * ds * np.real(self.Pm) * (-np.conj(self.Hzm)*self.y_dot_s + np.conj(self.Hym)*self.z_dot_s) * np.conj(self.bm)/self.Pm
+    def get_dFdEy_back(self):
+        ds = self.ds1*self.ds2
+        return 1/4.0 * ds * np.real(self.Pm) * (np.conj(self.Hzm)*self.x_dot_s - np.conj(self.Hxm)*self.z_dot_s) * np.conj(self.bm)/self.Pm
+    def get_dFdEz_back(self):
+        ds = self.ds1*self.ds2
+        return 1/4.0 * ds * np.real(self.Pm) * (-np.conj(self.Hym)*self.x_dot_s + np.conj(self.Hxm)*self.y_dot_s) * np.conj(self.bm)/self.Pm
+    def get_dFdHx_back(self):
+        ds = self.ds1*self.ds2
+        return -1/4.0 * ds * np.real(self.Pm) * (np.conj(self.Ezm)*self.y_dot_s - np.conj(self.Eym)*self.z_dot_s) * np.conj(self.bm)/np.conj(self.Pm)
+    def get_dFdHy_back(self):
+        ds = self.ds1*self.ds2
+        return -1/4.0 * ds * np.real(self.Pm) * (-np.conj(self.Ezm)*self.x_dot_s + np.conj(self.Exm)*self.z_dot_s) * np.conj(self.bm)/np.conj(self.Pm)
+    def get_dFdHz_back(self):
+        ds = self.ds1*self.ds2
+        return -1/4.0 * ds * np.real(self.Pm) * (np.conj(self.Eym)*self.x_dot_s - np.conj(self.Exm)*self.y_dot_s) * np.conj(self.bm)/np.conj(self.Pm)
+
+    def get_dFdEx_back_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(-np.conj(self.Hzm)*self.y_dot_s + np.conj(self.Hym)*self.z_dot_s) / self.Pm / 2.0 / 1.0j / self.bm
+    def get_dFdEy_back_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(np.conj(self.Hzm)*self.x_dot_s - np.conj(self.Hxm)*self.z_dot_s) / self.Pm / 2.0 / 1.0j / self.bm
+    def get_dFdEz_back_phase(self):
+        ds = self.ds1*self.ds2
+        return 0.5*ds*(-np.conj(self.Hym)*self.x_dot_s + np.conj(self.Hxm)*self.y_dot_s) / self.Pm / 2.0 / 1.0j / self.bm
+    def get_dFdHx_back_phase(self):
+        ds = self.ds1*self.ds2
+        return -0.5*ds*(np.conj(self.Ezm)*self.y_dot_s - np.conj(self.Eym)*self.z_dot_s) / np.conj(self.Pm) / 2.0 / 1.0j / self.bm
+    def get_dFdHy_back_phase(self):
+        ds = self.ds1*self.ds2
+        return -0.5*ds*(-np.conj(self.Ezm)*self.x_dot_s + np.conj(self.Exm)*self.z_dot_s) / np.conj(self.Pm) / 2.0 / 1.0j / self.bm
+    def get_dFdHz_back_phase(self):
+        ds = self.ds1*self.ds2
+        return -0.5*ds*(np.conj(self.Eym)*self.x_dot_s - np.conj(self.Exm)*self.y_dot_s) / np.conj(self.Pm) / 2.0 / 1.0j / self.bm
 
 #####################################################################################
 # Functions of handling interpolated fields
@@ -1256,22 +1369,22 @@ def interpolated_dFdx_2D(sim, dFdEzi, dFdHxi, dFdHyi):
     # Unfortunately, special boundary conditions complicate matters
     # It is easiest to handle this separately
     # Note only the first condition below has been tested..
-    if(isinstance(sim, fdfd.FDFD_TM)):
-        if ((sim.bc[1] == 'H' and isinstance(sim, fdfd.FDFD_TM)) or \
-            (sim.bc[1] == 'E' and isinstance(sim, fdfd.FDFD_TE))):
+    if(type(sim) == fdfd.FDFD_TM):
+        if((sim.bc[1] == 'H' and type(sim) == fdfd.FDFD_TM) or \
+           (sim.bc[1] == 'E' and type(sim) == fdfd.FDFD_TE)):
             dFdHx[0,:] = 0.0
-        elif((sim.bc[1] == 'E' and isinstance(sim, fdfd.FDFD_TM)) or \
-             (sim.bc[1] == 'H' and isinstance(sim, fdfd.FDFD_TE))):
+        elif((sim.bc[1] == 'E' and type(sim) == fdfd.FDFD_TM) or \
+             (sim.bc[1] == 'H' and type(sim) == fdfd.FDFD_TE)):
             dFdHx[0,:] = dFdHx[0,:]*2.0
         elif(sim.bc[1] == 'P'):
             dFdHx[0,:] += dFdHx[-1,:]/2.0
             dFdHx[-1,:] += dFdHx[0,:]/2.0
 
-        if((sim.bc[0] == 'H' and isinstance(sim, fdfd.FDFD_TM)) or \
-           (sim.bc[0] == 'E' and isinstance(sim, fdfd.FDFD_TE))):
+        if((sim.bc[0] == 'H' and type(sim) == fdfd.FDFD_TM) or \
+           (sim.bc[0] == 'E' and type(sim) == fdfd.FDFD_TE)):
             dFdHy[:,-1] = 0.0
-        elif((sim.bc[0] == 'E' and isinstance(sim, fdfd.FDFD_TM)) or \
-             (sim.bc[0] == 'H' and isinstance(sim, fdfd.FDFD_TE))):
+        elif((sim.bc[0] == 'E' and type(sim) == fdfd.FDFD_TM) or \
+             (sim.bc[0] == 'H' and type(sim) == fdfd.FDFD_TE)):
             dFdHy[:,-1] = dFdHy[:,-1]*2.0
         elif(sim.bc[0] == 'P'):
             dFdHy[:,-1] += dFdHy[:,0]/2.0
@@ -1376,7 +1489,7 @@ def interpolated_dFdx_3D(sim, domain, dFdExi, dFdEyi, dFdEzi, dFdHxi, dFdHyi, dF
     dFdEz = dFdEz[1:, 0:-1, 0:-1]
 
     # This one might have a problem... It leads to a higher gradient error in
-    # initial tests
+    # initial tests 
     dFdHx = np.zeros(shape, dtype=np.complex128)
     dFdHx[1:-1, 1:-1, 1:-1] += dFdHxi/2.0
     dFdHx[1:-1, 0:-2, 1:-1] += dFdHxi/2.0
@@ -1512,7 +1625,7 @@ def power_norm_dFdx_TE(sim, f, dfdEz, dfdHx, dfdHy):
 
     x_all = np.arange(w_pml_l, N-w_pml_r)
     y_all = np.arange(w_pml_b, M-w_pml_t)
-    y_all = y_all.reshape(y_all.shape[0], 1).astype(np.int64)
+    y_all = y_all.reshape(y_all.shape[0], 1).astype(np.int)
 
     dPdEz = np.zeros([M, N], dtype=np.complex128)
     dPdHx = np.zeros([M, N], dtype=np.complex128)
@@ -1623,7 +1736,7 @@ def power_norm_dFdx_TM(sim, f, dfdHz, dfdEx, dfdEy):
 
     x_all = np.arange(w_pml_l, N-w_pml_r)
     y_all = np.arange(w_pml_b, M-w_pml_t)
-    y_all = y_all.reshape(y_all.shape[0], 1).astype(np.int64)
+    y_all = y_all.reshape(y_all.shape[0], 1).astype(np.int)
 
     dPdHz = np.zeros([M, N], dtype=np.complex128)
     dPdEx = np.zeros([M, N], dtype=np.complex128)
@@ -1920,7 +2033,7 @@ def power_norm_dFdx_3D(sim, f, domain, dfdEx, dfdEy, dfdEz, dfdHx, dfdHy, dfdHz)
     return [adj_sources, adj_domains]
 
 def power_norm_dFdx(sim, f, dfdA1, dfdA2, dfdA3):
-    if(isinstance(sim, fdfd.FDFD_TM)):
-        power_norm_dFdx_TM(sim, f, dfdA1, dfdA2, dfdA3)
-    elif(isinstance(sim, fdfd.FDFD_TE)):
-        power_norm_dFdx_TE(sim, f, dfdA1, dfdA2, dfdA3)
+    if(type(sim) == fdfd.FDFD_TM):
+        power_norm_dFdx_TM(sim, f, dfdAi, dfdA2, dfdA3)
+    elif(type(sim) == fdfd.FDFD_TE):
+        power_norm_dFdx_TE(sim, f, dfdAi, dfdA2, dfdA3)

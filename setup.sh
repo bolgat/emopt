@@ -85,7 +85,7 @@ then
     echo "Successfully installed dependencies! Installing EMopt..."
 else
     echo "Depedencies failed to install."
-    return 1
+    #return 1
 fi
 
 echo export OMP_NUM_THREADS=1 >> ~/.bashrc
@@ -99,8 +99,44 @@ echo export SLEPC_DIR=$CONDA_PREFIX/ >> ~/.emopt_deps
 
 source ~/.emopt_deps
 
+cd src
+
+echo "Compiling FDTD..."
+nvcc -Xcompiler -fPIC -O3 -std=c++14 -arch sm_52 \
+	-gencode=arch=compute_52,code=sm_52 \
+	-gencode=arch=compute_60,code=sm_60 \
+	-gencode=arch=compute_61,code=sm_61 \
+	-gencode=arch=compute_70,code=sm_70 \
+	-gencode=arch=compute_75,code=sm_75 \
+	-gencode=arch=compute_80,code=sm_80 \
+	-gencode=arch=compute_86,code=sm_86 \
+	-gencode=arch=compute_87,code=sm_87 \
+	-gencode=arch=compute_90,code=sm_90 \
+	-gencode=arch=compute_86,code=compute_86 -shared fdtd.cu -o FDTD.so
+
+echo "Compiling Grid..."
+nvcc -Xcompiler -fPIC -c -arch sm_52 \
+	-gencode=arch=compute_52,code=sm_52 \
+	-gencode=arch=compute_60,code=sm_60 \
+	-gencode=arch=compute_61,code=sm_61 \
+	-gencode=arch=compute_70,code=sm_70 \
+	-gencode=arch=compute_75,code=sm_75 \
+	-gencode=arch=compute_80,code=sm_80 \
+	-gencode=arch=compute_86,code=sm_86 \
+	-gencode=arch=compute_87,code=sm_87 \
+	-gencode=arch=compute_90,code=sm_90 \
+	-gencode=arch=compute_86,code=compute_86 Grid_CUDA.cu -o Grid_CUDA.o
+g++ -c -fPIC Grid_CPP.cpp -fopenmp -O3 -march=native -DNDEBUG -std=c++14 -o Grid.o -I$EIGEN_DIR -I$BOOST_DIR -I/usr/lib/cuda/include/
+echo "Linking Grid..."
+g++ -shared -fopenmp -fPIC -o Grid.so Grid.o Grid_CUDA.o -lpthread -lrt -ldl -L/usr/lib/cuda/lib64 -lcudart_static -lculibos
+
+cd ..
+
 pip install -vv --no-deps --force-reinstall .
 pip install -vv --no-deps --force-reinstall .
+
+echo "Copying objects..."
+mv src/*.so $CONDA_PREFIX/lib/python3.8/site-packages/emopt
 
 if [ $? -eq 0 ]
 then

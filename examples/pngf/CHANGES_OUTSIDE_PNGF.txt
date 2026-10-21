@@ -1,0 +1,103 @@
+Changes made by Claude Code OUTSIDE examples/experimental/pngf/
+=================================================================
+All source edits are uncommitted (git diff in each repo shows them) and each
+modified site carries a "Modified by Claude Code" comment. Line numbers are
+as of 2026-10-20.
+
+
+1. /home/ser/emopt  (git repo, branch main)
+-------------------------------------------
+
+1c. Untracked build artifacts (produced by `make -C src` with the emopt conda
+    env's Eigen/Boost; safe to delete and rebuild)
+      emopt/Grid.so, emopt/FDTD.so
+      src/Grid.o, src/Grid_ctypes.o, src/FDTD.o, src/Grid.so, src/FDTD.so
+      emopt/__pycache__/
+
+  Known emopt bugs NOT patched in the library (worked around in the pngf
+  scripts instead):
+    * DomainCoordinates / get_field_interp / get_source_power / w_pml setter
+      convert positions with int(k*dx/dx), which is off by one for spacings
+      such as 0.5/3 mm (fdfd.py, fdtd.py, misc.py).
+    * get_source_power in FDFD_3D uses dy*dz on the y and z faces.
+    * FDFD_3D default PML (sigma=2, power 1.5) reflects ~20% with thin PMLs.
+    * fdtd.py relies on PETSc.DA, removed in new petsc4py (aliased to
+      PETSc.DMDA from the calling scripts, not in the library).
+
+
+2. /home/ser/emopt-gpu  (git repo)
+---------------------------------
+
+2a. src/fdtd.hpp
+  line 91   struct kernelparams:  "double odx, dt, src_t;"
+            -> "double odx, ody, odz, dt, src_t;"
+
+2b. src/fdtd.cu  (95 insertions, 65 deletions; every site commented)
+  line 1      #include <cstdlib>   (std::getenv / std::atol for the step cap)
+
+  Per-axis derivative factors (all kernels previously used odx for d/dy and
+  d/dz, so dx != dy != dz was silently wrong):
+    line ~316  kernel_update_H       dEzdy, dEydz, ... -> ody / odz
+    line ~517  kernel_update_E
+    line ~688  kernel_update_H_bulk
+    line ~861  kernel_update_H_border
+    line ~1285 kernel_update_E_bulk
+    line ~1497 kernel_update_E_border
+    line 2060, 2692, 3485   host side: _kpar_host->ody = _R/_dy, odz = _R/_dz
+                            (multi-GPU init, update_H, update_E)
+
+  Conductive (lossy-eps) E update, ported from the CPU emopt fdtd.cpp
+  (previously eps.imag was ignored, so no PEC / resistor modelling):
+    line ~512  kernel_update_E
+    line ~1280 kernel_update_E_bulk
+    line ~1492 kernel_update_E_border
+      b_* = 1/(eps.real/dt + eps.imag/2),  a_* = (eps.real/dt - eps.imag/2)*b_*
+      E   = a_*E + b_*(curl H)       (PML correction lines left additive)
+
+  E-source injection scaled by b_* instead of dt/eps.real:
+    line ~599 (kernel_update_E), ~1367 (bulk), ~1579 (border)
+
+  Optional hard cap on time steps (previously a non-converging run never
+  stopped):
+    line 2811  nmax_steps read from env var EMOPT_FDTD_NMAX
+    line 2845  while(... not converged ... && step < nmax_steps)
+
+2c. Built libraries (nvcc, sm_89, CUDA 12.6 from the emopt-gpu conda env;
+    git-ignored):
+      emopt/FDTD.so, emopt/Grid.so, emopt/__pycache__/
+    Build commands used (from src/):
+      nvcc -Xcompiler -fPIC -O3 -std=c++14 -gencode=arch=compute_89,code=sm_89 -shared fdtd.cu -o FDTD.so
+      nvcc -Xcompiler -fPIC -c -O3 -gencode=arch=compute_89,code=sm_89 Grid_CUDA.cu -o Grid_CUDA.o
+      g++ -c -fPIC Grid_CPP.cpp -fopenmp -O3 -march=native -DNDEBUG -std=c++14 -o Grid.o \
+          -I$P/include/eigen3 -I$P/include -I$P/targets/x86_64-linux/include
+      g++ -shared -fopenmp -fPIC -o Grid.so Grid.o Grid_CUDA.o -lpthread -lrt -ldl \
+          -L$P/lib -L$P/targets/x86_64-linux/lib -lcudart_static
+      (P = /home/ser/miniconda3/envs/emopt-gpu; libraries copied into emopt/)
+
+  Not patched (worked around in the pngf scripts): emopt-gpu imports torch
+  at module level only for dtype defaults (stubbed by the scripts), and its
+  convergence-check interval scales with the domain size in user length
+  units (scripts use cm).
+
+
+3. Environment changes (outside both repos)
+-------------------------------------------
+  * New conda env  /home/ser/miniconda3/envs/emopt
+      python 3.11, numpy, scipy, matplotlib, h5py, future, eigen 3.3.7,
+      boost, mpi4py, openmpi, petsc (complex) + petsc4py 3.26,
+      slepc (complex) + slepc4py 3.26  (conda-forge)
+  * New conda env  /home/ser/miniconda3/envs/emopt-gpu
+      clone of "emopt" + cuda-version 12.6, cuda-nvcc, cuda-cudart-dev,
+      cuda-cudart-static (conda-forge)
+      + pip: nbformat, nbconvert, ipykernel, jupyter_client
+  * Jupyter kernelspec  /home/ser/.local/share/jupyter/kernels/emopt-gpu
+      (python -m ipykernel install --user --name emopt-gpu)
+  * Nothing was written to ~/.bashrc, ~/.emopt_deps or system directories.
+  * Scratch data: /tmp/claude-1000/-home-ser-emopt/b1f7a8f4-48d1-4aeb-bfc6-3d6e555ba696/scratchpad/
+      (includes fig5dry/ with a 1 GB dummy G file that could not be removed
+      automatically; safe to delete)
+
+
+Inside examples/experimental/pngf/ (for completeness, not itemised here):
+  fig4/ (all Fig. 4 scripts and results), fig5/ (notebook, scripts,
+  results), this file.

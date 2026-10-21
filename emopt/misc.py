@@ -69,7 +69,7 @@ def n_SiO2(wavelength):
     """Load SiO2 refractive index vs wavlength and interpolate at desired wavelength.
     A piecewise cubic fit is used for the interpolation.
 
-    Source: I. H. Malitson. Interspecimen comparison of the refractive index of fused
+    Source: I. H. Malitson. Interspecimen comparison of the refractive index of fused 
     silica, J. Opt. Soc. Am. 55, 1205-1208 (1965)
     via refractiveindex.info
 
