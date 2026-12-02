@@ -1,0 +1,8 @@
+# Python >= 3.10, for the notebooks and opt_core. Tested with Python 3.11, numpy 2.4, scipy 1.17, matplotlib 3.11, notebook 7.
+# pngf_fig5.py (regenerating G_30GHz.npz) additionally needs emopt-gpu (this repository, built with `make -C src`) and petsc4py.
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.6
+notebook>=7
+ipykernel>=6
+nbformat>=5
